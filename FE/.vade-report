@@ -1,0 +1,47 @@
+# Vercel Web Analytics Installation Report
+
+## Summary
+Successfully installed and configured Vercel Web Analytics for this React + Vite project.
+
+## Implementation Details
+
+### 1. Package Installation
+- Installed `@vercel/analytics` version 2.0.1 using npm
+- Updated `package.json` with the new dependency
+- Updated `package-lock.json` to lock the dependency version
+
+### 2. Code Changes
+Modified `FE/src/App.tsx`:
+- Added import statement: `import { Analytics } from '@vercel/analytics/react'`
+- Added `<Analytics />` component to the main app JSX, placed after the Toaster component
+- The Analytics component is now rendered at the root level of the application
+
+### 3. Framework-Specific Implementation
+Following the official Vercel documentation for React applications:
+- Used the React-specific import path: `@vercel/analytics/react`
+- Placed the Analytics component in the main App component to track all pages
+- The component is self-contained and requires no additional configuration
+
+### 4. Verification
+- ✅ Build completed successfully with no errors
+- ✅ TypeScript compilation passed
+- ✅ No new linting errors introduced (existing linting issues in codebase remain unchanged)
+- ✅ All dependencies installed and lock files updated
+
+## Files Modified
+1. `FE/src/App.tsx` - Added Analytics import and component
+2. `FE/package.json` - Added @vercel/analytics dependency
+3. `FE/package-lock.json` - Updated with new package dependencies
+
+## Next Steps
+To complete the setup:
+1. Deploy the application to Vercel
+2. Enable Web Analytics in the Vercel dashboard (Analytics section)
+3. After deployment, verify tracking by checking the browser's Network tab for requests to Vercel's analytics endpoint
+4. Analytics data will appear in the Vercel dashboard after a few days of visitor activity
+
+## Technical Notes
+- The Analytics component follows React best practices and is placed at the root level for comprehensive tracking
+- The implementation uses the latest official installation method from Vercel's documentation (fetched November 30, 2026)
+- No additional configuration is required; the component works automatically in production when deployed to Vercel
+- The component is lightweight and has minimal impact on bundle size
