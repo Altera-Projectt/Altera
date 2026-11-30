@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { Toaster } from 'sonner'
+import { Analytics } from '@vercel/analytics/react'
 import { router } from '@/router'
 
 function App() {
@@ -17,6 +18,7 @@ function App() {
     <>
       <RouterProvider router={router} />
       <Toaster position="top-center" richColors />
+      <Analytics />
     </>
   )
 }
