@@ -5,6 +5,8 @@ const Order = require('../models/Order');
 const Payment = require('../models/Payment');
 const MarketplaceDesign = require('../models/MarketplaceDesign');
 const DesignerProfile = require('../models/DesignerProfile');
+const Design = require('../models/Design');
+const CustomDesignDraft = require('../models/CustomDesignDraft');
 
 const pagination = (query) => {
   const page = Math.max(Number.parseInt(query.page, 10) || 1, 1);
@@ -12,6 +14,7 @@ const pagination = (query) => {
   return { page, limit, skip: (page - 1) * limit };
 };
 const validId = (id) => mongoose.Types.ObjectId.isValid(id);
+const INCLUDE_APPAREL_REVENUE = false;
 
 const buildRevenueChart = (paymentsByDay, days, now = new Date()) => {
   const byDate = new Map(
@@ -21,6 +24,9 @@ const buildRevenueChart = (paymentsByDay, days, now = new Date()) => {
         revenue: Number(item.revenue || 0),
         apparelRevenue: Number(item.apparelRevenue || 0),
         membershipRevenue: Number(item.membershipRevenue || 0),
+        premiumRevenue: Number(item.premiumRevenue || 0),
+        proRevenue: Number(item.proRevenue || 0),
+        membershipTransactions: Number(item.membershipTransactions || 0),
         transactions: Number(item.transactions || 0),
       },
     ])
@@ -39,6 +45,9 @@ const buildRevenueChart = (paymentsByDay, days, now = new Date()) => {
         revenue: 0,
         apparelRevenue: 0,
         membershipRevenue: 0,
+        premiumRevenue: 0,
+        proRevenue: 0,
+        membershipTransactions: 0,
         transactions: 0,
       });
     }
@@ -53,6 +62,9 @@ const buildRevenueChart = (paymentsByDay, days, now = new Date()) => {
           revenue: 0,
           apparelRevenue: 0,
           membershipRevenue: 0,
+          premiumRevenue: 0,
+          proRevenue: 0,
+          membershipTransactions: 0,
           transactions: 0,
         });
       }
@@ -60,6 +72,9 @@ const buildRevenueChart = (paymentsByDay, days, now = new Date()) => {
       bucket.revenue += values.revenue;
       bucket.apparelRevenue += values.apparelRevenue;
       bucket.membershipRevenue += values.membershipRevenue;
+      bucket.premiumRevenue += values.premiumRevenue;
+      bucket.proRevenue += values.proRevenue;
+      bucket.membershipTransactions += values.membershipTransactions;
       bucket.transactions += values.transactions;
     }
     return [...monthMap.entries()]
@@ -79,6 +94,9 @@ const buildRevenueChart = (paymentsByDay, days, now = new Date()) => {
       revenue: found ? found.revenue : 0,
       apparelRevenue: found ? found.apparelRevenue : 0,
       membershipRevenue: found ? found.membershipRevenue : 0,
+      premiumRevenue: found ? found.premiumRevenue : 0,
+      proRevenue: found ? found.proRevenue : 0,
+      membershipTransactions: found ? found.membershipTransactions : 0,
       transactions: found ? found.transactions : 0,
     });
   }
@@ -124,16 +142,52 @@ exports.dashboard = async (req, res, next) => {
             revenue: { $sum: '$amount' },
             apparelRevenue: { $sum: { $cond: [{ $eq: ['$_id.type', 'ORDER'] }, '$amount', 0] } },
             membershipRevenue: { $sum: { $cond: [{ $eq: ['$_id.type', 'MEMBERSHIP'] }, '$amount', 0] } },
+            premiumRevenue: {
+              $sum: {
+                $cond: [
+                  { $and: [{ $eq: ['$_id.type', 'MEMBERSHIP'] }, { $lte: ['$amount', 18000] }] },
+                  '$amount',
+                  0,
+                ],
+              },
+            },
+            proRevenue: {
+              $sum: {
+                $cond: [
+                  { $and: [{ $eq: ['$_id.type', 'MEMBERSHIP'] }, { $gt: ['$amount', 18000] }] },
+                  '$amount',
+                  0,
+                ],
+              },
+            },
+            membershipTransactions: {
+              $sum: { $cond: [{ $eq: ['$_id.type', 'MEMBERSHIP'] }, 1, 0] },
+            },
             transactions: { $sum: 1 },
           },
         },
         { $sort: { _id: 1 } },
       ]),
     ]);
-    const apparelRevenue = paidPayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const rawApparelRevenue = paidPayments.reduce((sum, payment) => sum + payment.amount, 0);
     const membershipRevenue = membershipPayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const premiumRevenue = paymentsByDay.reduce((sum, item) => sum + Number(item.premiumRevenue || 0), 0);
+    const proRevenue = paymentsByDay.reduce((sum, item) => sum + Number(item.proRevenue || 0), 0);
+
+    const effectivePaymentsByDay = INCLUDE_APPAREL_REVENUE
+      ? paymentsByDay
+      : paymentsByDay
+          .map((item) => ({
+            ...item,
+            revenue: Number(item.membershipRevenue || 0),
+            apparelRevenue: 0,
+            transactions: Number(item.membershipTransactions || 0),
+          }))
+          .filter((item) => item.revenue > 0 || item.transactions > 0);
+
+    const apparelRevenue = INCLUDE_APPAREL_REVENUE ? rawApparelRevenue : 0;
     const revenue = apparelRevenue + membershipRevenue;
-    const revenueChart = buildRevenueChart(paymentsByDay, days, now);
+    const revenueChart = buildRevenueChart(effectivePaymentsByDay, days, now);
 
     const configuredRate = process.env.DESIGNER_COMMISSION_RATE;
     const parsedRate = configuredRate === undefined || configuredRate.trim() === '' ? null : Number(configuredRate);
@@ -261,7 +315,7 @@ exports.dashboard = async (req, res, next) => {
           displayName: profile.displayName || userObj?.fullName || 'Nhà thiết kế ALTERA',
           username: profile.username || 'creator',
           email: userObj?.email || '',
-          avatar: profile.avatarUrl || userObj?.avatar || '',
+          avatar: profile.avatar || profile.avatarUrl || userObj?.avatar || '',
           membershipTier: userObj?.isLifetimeMembership
             ? 'PRO'
             : String(userObj?.membershipTier || 'FREE').toUpperCase(),
@@ -294,6 +348,7 @@ exports.dashboard = async (req, res, next) => {
             : null,
         };
       })
+      .filter((s) => s.publishedDesigns > 0 || s.grossSales > 0 || s.itemsSold > 0)
       .sort((a, b) => {
         if (b.grossSales !== a.grossSales) return b.grossSales - a.grossSales;
         if (b.itemsSold !== a.itemsSold) return b.itemsSold - a.itemsSold;
@@ -315,26 +370,67 @@ exports.dashboard = async (req, res, next) => {
     const directStudioRevenue = Math.max(0, apparelRevenue - marketplaceGrossSales);
     const netPlatformRevenue = Math.max(0, revenue - sellerRoyaltyPayout);
 
-    const revenueBreakdown = {
-      totalGmv: revenue,
-      apparelRevenue,
-      membershipRevenue,
-      marketplaceGrossSales,
-      directStudioRevenue,
-      commissionRate,
-      sellerRoyaltyPayout,
-      platformCommissionFromMarketplace,
-      netPlatformRevenue,
-      leaderboardGrossTotal,
-    };
+    const revenueBreakdown = INCLUDE_APPAREL_REVENUE
+      ? {
+          totalGmv: revenue,
+          apparelRevenue,
+          membershipRevenue,
+          marketplaceGrossSales,
+          directStudioRevenue,
+          commissionRate,
+          sellerRoyaltyPayout,
+          platformCommissionFromMarketplace,
+          netPlatformRevenue,
+          leaderboardGrossTotal,
+        }
+      : {
+          totalGmv: membershipRevenue,
+          apparelRevenue: 0,
+          membershipRevenue,
+          marketplaceGrossSales: 0,
+          directStudioRevenue: 0,
+          commissionRate,
+          sellerRoyaltyPayout: 0,
+          platformCommissionFromMarketplace: 0,
+          netPlatformRevenue: membershipRevenue,
+          leaderboardGrossTotal: 0,
+        };
+
+    const [effectivePendingPayments, effectiveFailedPayments] = INCLUDE_APPAREL_REVENUE
+      ? [pendingPayments, failedPayments]
+      : await Promise.all([
+          Payment.countDocuments({
+            orderId: null,
+            $or: [{ membershipOrderId: { $ne: null } }, { membershipPlanId: { $ne: null } }],
+            paymentStatus: { $in: ['PENDING', 'PROCESSING'] },
+          }),
+          Payment.countDocuments({
+            orderId: null,
+            $or: [{ membershipOrderId: { $ne: null } }, { membershipPlanId: { $ne: null } }],
+            paymentStatus: 'FAILED',
+          }),
+        ]);
 
     res.json({ success: true, data: {
       totalCustomers, totalUsers, activeUsers,
-      designerProfiles, designs, pendingDesigns, approvedDesigns, totalOrders,
-      pendingOrders, activeProducts, paidTransactions: paidPayments.length + membershipPayments.length,
-      pendingPayments, failedPayments, revenue, apparelRevenue, membershipRevenue,
-      revenueBreakdown, topSellers,
-      recentOrders, recentDesigns, revenueByDay: paymentsByDay, revenueChart,
+      designerProfiles, designs, pendingDesigns, approvedDesigns,
+      totalOrders: INCLUDE_APPAREL_REVENUE ? totalOrders : 0,
+      pendingOrders: INCLUDE_APPAREL_REVENUE ? pendingOrders : 0,
+      activeProducts,
+      paidTransactions: INCLUDE_APPAREL_REVENUE
+        ? paidPayments.length + membershipPayments.length
+        : membershipPayments.length,
+      membershipPaidTransactions: membershipPayments.length,
+      pendingPayments: effectivePendingPayments,
+      failedPayments: effectiveFailedPayments,
+      revenue, apparelRevenue, membershipRevenue,
+      premiumRevenue, proRevenue,
+      revenueBreakdown,
+      topSellers: INCLUDE_APPAREL_REVENUE ? topSellers : [],
+      recentOrders: INCLUDE_APPAREL_REVENUE ? recentOrders : [],
+      recentDesigns,
+      revenueByDay: effectivePaymentsByDay,
+      revenueChart,
       filters: { days, since: since.toISOString() },
     } });
   } catch (error) { next(error); }
@@ -391,16 +487,54 @@ exports.listUsers = async (req, res, next) => {
       User.countDocuments(query),
     ]);
 
+    const userIds = rawUsers.map((u) => u._id);
+    const [aiAgg, draftAgg, pubAgg, orderAgg] = await Promise.all([
+      Design.aggregate([
+        { $match: { userId: { $in: userIds } } },
+        { $group: { _id: '$userId', count: { $sum: 1 } } },
+      ]),
+      CustomDesignDraft.aggregate([
+        { $match: { userId: { $in: userIds } } },
+        { $group: { _id: '$userId', count: { $sum: 1 } } },
+      ]),
+      MarketplaceDesign.aggregate([
+        { $match: { userId: { $in: userIds }, status: 'PUBLISHED' } },
+        { $group: { _id: '$userId', count: { $sum: 1 } } },
+      ]),
+      Order.aggregate([
+        { $match: { userId: { $in: userIds }, paymentStatus: 'PAID' } },
+        { $group: { _id: '$userId', count: { $sum: 1 }, totalSpent: { $sum: '$totalPrice' } } },
+      ]),
+    ]);
+
+    const aiMap = new Map(aiAgg.map((r) => [String(r._id), r.count]));
+    const draftMap = new Map(draftAgg.map((r) => [String(r._id), r.count]));
+    const pubMap = new Map(pubAgg.map((r) => [String(r._id), r.count]));
+    const orderMap = new Map(orderAgg.map((r) => [String(r._id), { count: r.count, totalSpent: r.totalSpent }]));
+
     const users = await Promise.all(
       rawUsers.map(async (u) => {
         await checkAndExpireUserMembership(u);
         const doc = typeof u.toObject === 'function' ? u.toObject() : { ...u };
         const effectiveTier = getEffectiveTier(doc);
         const daysRemaining = getDaysRemaining(doc);
+        const uid = String(doc._id);
+        const totalDrafts = draftMap.get(uid) || 0;
+        const publishedCount = pubMap.get(uid) || 0;
+        const unPublishedDraftsCount = Math.max(0, totalDrafts - publishedCount);
+        const orderInfo = orderMap.get(uid) || { count: 0, totalSpent: 0 };
         return {
           ...doc,
           effectiveTier,
           daysRemaining,
+          activityStats: {
+            aiCount: aiMap.get(uid) || 0,
+            draftsCount: totalDrafts,
+            unPublishedDraftsCount,
+            publishedCount,
+            ordersBoughtCount: orderInfo.count,
+            totalSpent: orderInfo.totalSpent,
+          },
         };
       })
     );

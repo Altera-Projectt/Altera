@@ -777,7 +777,8 @@ export function AdminDashboardPage() {
                   <BarChart
                     data={revenueChartData}
                     margin={{ top: 10, right: 8, left: 0, bottom: 4 }}
-                    barGap={days === 30 ? 3 : 6}
+                    barGap={days === 30 ? 2 : 5}
+                    barCategoryGap={days === 30 ? '26%' : '32%'}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -855,19 +856,17 @@ export function AdminDashboardPage() {
                       <>
                         <Bar
                           dataKey="premiumRevenue"
-                          stackId="vip"
                           name="Gói PREMIUM (18.000 ₫)"
                           fill="#22d3ee"
-                          radius={[0, 0, 0, 0]}
-                          maxBarSize={28}
+                          radius={[3, 3, 0, 0]}
+                          maxBarSize={days === 30 ? 8 : 22}
                         />
                         <Bar
                           dataKey="proRevenue"
-                          stackId="vip"
                           name="Gói PRO STUDIO (36.000 ₫)"
                           fill="#f59e0b"
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={28}
+                          radius={[3, 3, 0, 0]}
+                          maxBarSize={days === 30 ? 8 : 22}
                         />
                       </>
                     ) : (
@@ -875,8 +874,8 @@ export function AdminDashboardPage() {
                         dataKey="membershipRevenue"
                         name="Doanh thu gói Hội viên VIP (PREMIUM & PRO)"
                         fill="#f59e0b"
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={28}
+                        radius={[3, 3, 0, 0]}
+                        maxBarSize={days === 30 ? 12 : 24}
                       />
                     )}
                   </BarChart>
