@@ -534,11 +534,11 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-5 relative z-20 flex justify-center lg:justify-center lg:-my-8 lg:-ml-6 lg:-mr-6">
+          <div className="lg:col-span-5 relative z-20 flex justify-center lg:justify-end">
             <motion.img
               src={homepage0}
               alt="Áo Thun 3D ALTERA"
-              className="w-full max-w-[480px] lg:max-w-none lg:w-[112%] xl:w-[116%] max-h-[600px] lg:max-h-[700px] h-auto object-contain drop-shadow-[0_30px_60px_rgba(0,17,255,0.18)] select-none"
+              className="w-full max-w-[360px] lg:max-w-[400px] xl:max-w-[430px] max-h-[460px] lg:max-h-[520px] h-auto object-contain drop-shadow-[0_30px_60px_rgba(0,17,255,0.18)] select-none"
               initial={{ opacity: 0, scale: 0.95, x: 30 }}
               animate={{ opacity: 1, scale: 1, x: 0 }}
               whileHover={{ scale: 1.04 }}
