@@ -4,6 +4,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -107,6 +108,8 @@ type RevenueChartPoint = {
   membershipRevenue: number
   premiumRevenue: number
   proRevenue: number
+  premiumCount: number
+  proCount: number
   membershipTransactions: number
   transactions: number
 }
@@ -236,6 +239,8 @@ export function AdminDashboardPage() {
           membershipRevenue: 0,
           premiumRevenue: 0,
           proRevenue: 0,
+          premiumCount: 0,
+          proCount: 0,
           membershipTransactions: 0,
           transactions: 0,
         })
@@ -255,6 +260,8 @@ export function AdminDashboardPage() {
             membershipRevenue: 0,
             premiumRevenue: 0,
             proRevenue: 0,
+            premiumCount: 0,
+            proCount: 0,
             membershipTransactions: 0,
             transactions: 0,
           })
@@ -265,6 +272,8 @@ export function AdminDashboardPage() {
         bucket.membershipRevenue += values.membershipRevenue
         bucket.premiumRevenue += values.premiumRevenue
         bucket.proRevenue += values.proRevenue
+        bucket.premiumCount = Math.round(bucket.premiumRevenue / 18000)
+        bucket.proCount = Math.round(bucket.proRevenue / 36000)
         bucket.membershipTransactions += values.membershipTransactions
         bucket.transactions += values.transactions
       }
@@ -282,6 +291,8 @@ export function AdminDashboardPage() {
       const dateKey = d.toISOString().slice(0, 10)
       const [yyyy, mm, dd] = dateKey.split('-')
       const found = byDate.get(dateKey)
+      const premRev = found ? found.premiumRevenue : 0
+      const proRev = found ? found.proRevenue : 0
       dailyPoints.push({
         key: dateKey,
         label: `${dd}/${mm}`,
@@ -289,8 +300,10 @@ export function AdminDashboardPage() {
         revenue: found ? found.revenue : 0,
         apparelRevenue: found ? found.apparelRevenue : 0,
         membershipRevenue: found ? found.membershipRevenue : 0,
-        premiumRevenue: found ? found.premiumRevenue : 0,
-        proRevenue: found ? found.proRevenue : 0,
+        premiumRevenue: premRev,
+        proRevenue: proRev,
+        premiumCount: Math.round(premRev / 18000),
+        proCount: Math.round(proRev / 36000),
         membershipTransactions: found ? found.membershipTransactions : 0,
         transactions: found ? found.transactions : 0,
       })
@@ -318,6 +331,8 @@ export function AdminDashboardPage() {
     return {
       premiumTotal,
       proTotal,
+      premiumCountTotal: Math.round(premiumTotal / 18000),
+      proCountTotal: Math.round(proTotal / 36000),
       txCount,
     }
   }, [data, revenueChartData])
@@ -696,14 +711,24 @@ export function AdminDashboardPage() {
                       <>
                         <div className="mt-3 grid grid-cols-2 gap-3">
                           <div className="rounded-lg border border-cyan-400/20 bg-[#162038]/60 p-2.5">
-                            <p className="text-[11px] text-slate-400">Gói PREMIUM (18k)</p>
-                            <p className="mt-0.5 text-lg font-bold tracking-normal text-cyan-400">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[11px] text-slate-400">Gói PREMIUM (18k)</p>
+                              <span className="rounded bg-cyan-400/15 px-1.5 py-0.5 text-[10px] font-bold text-cyan-300">
+                                {vipSummary.premiumCountTotal.toLocaleString()} lượt
+                              </span>
+                            </div>
+                            <p className="mt-1 text-lg font-bold tracking-normal text-cyan-400">
                               {formatVND(vipSummary.premiumTotal)}
                             </p>
                           </div>
                           <div className="rounded-lg border border-amber-400/20 bg-[#162038]/60 p-2.5">
-                            <p className="text-[11px] text-slate-400">Gói PRO STUDIO (36k)</p>
-                            <p className="mt-0.5 text-lg font-bold tracking-normal text-amber-400">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[11px] text-slate-400">Gói PRO STUDIO (36k)</p>
+                              <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                                {vipSummary.proCountTotal.toLocaleString()} lượt
+                              </span>
+                            </div>
+                            <p className="mt-1 text-lg font-bold tracking-normal text-amber-400">
                               {formatVND(vipSummary.proTotal)}
                             </p>
                           </div>
@@ -738,6 +763,10 @@ export function AdminDashboardPage() {
                     {SHOW_APPAREL_REVENUE ? (
                       <>
                         Tổng thanh toán: <span className="font-semibold text-cyan-400">{formatVND(data.revenue)}</span> · Đơn áo: <span className="font-semibold text-blue-400">{formatVND(data.apparelRevenue)}</span> · Hội viên VIP: <span className="font-semibold text-amber-400">{formatVND(data.membershipRevenue)}</span>
+                      </>
+                    ) : hasTierBreakdown ? (
+                      <>
+                        Tổng doanh thu Hội viên VIP ({rangeLabel}): <span className="font-semibold text-amber-400">{formatVND(data.membershipRevenue)}</span> ({vipSummary.txCount.toLocaleString()} lượt) · PREMIUM: <span className="font-semibold text-cyan-400">{vipSummary.premiumCountTotal.toLocaleString()} lượt</span> · PRO STUDIO: <span className="font-semibold text-amber-400">{vipSummary.proCountTotal.toLocaleString()} lượt</span>
                       </>
                     ) : (
                       <>
@@ -776,7 +805,7 @@ export function AdminDashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={revenueChartData}
-                    margin={{ top: 10, right: 8, left: 0, bottom: 4 }}
+                    margin={{ top: 22, right: 8, left: 0, bottom: 4 }}
                     barGap={days === 30 ? 2 : 5}
                     barCategoryGap={days === 30 ? '26%' : '32%'}
                   >
@@ -818,10 +847,16 @@ export function AdminDashboardPage() {
                         }
                         return first.tooltipLabel
                       }}
-                      formatter={(value, name) => [
-                        formatVND(Number(value ?? 0)),
-                        String(name),
-                      ]}
+                      formatter={(value, name) => {
+                        const amount = Number(value ?? 0)
+                        const label = String(name)
+                        if (!SHOW_APPAREL_REVENUE && hasTierBreakdown) {
+                          const unitPrice = label.includes('PREMIUM') ? 18000 : 36000
+                          const count = Math.round(amount / unitPrice)
+                          return [`${count} lượt · ${formatVND(amount)}`, label]
+                        }
+                        return [formatVND(amount), label]
+                      }}
                     />
                     <Legend
                       verticalAlign="bottom"
@@ -860,14 +895,32 @@ export function AdminDashboardPage() {
                           fill="#22d3ee"
                           radius={[3, 3, 0, 0]}
                           maxBarSize={days === 30 ? 8 : 22}
-                        />
+                        >
+                          <LabelList
+                            dataKey="premiumCount"
+                            position="top"
+                            fill="#67e8f9"
+                            fontSize={10}
+                            fontWeight={700}
+                            formatter={(val) => (Number(val) > 0 ? String(val) : '')}
+                          />
+                        </Bar>
                         <Bar
                           dataKey="proRevenue"
                           name="Gói PRO STUDIO (36.000 ₫)"
                           fill="#f59e0b"
                           radius={[3, 3, 0, 0]}
                           maxBarSize={days === 30 ? 8 : 22}
-                        />
+                        >
+                          <LabelList
+                            dataKey="proCount"
+                            position="top"
+                            fill="#fcd34d"
+                            fontSize={10}
+                            fontWeight={700}
+                            formatter={(val) => (Number(val) > 0 ? String(val) : '')}
+                          />
+                        </Bar>
                       </>
                     ) : (
                       <Bar
