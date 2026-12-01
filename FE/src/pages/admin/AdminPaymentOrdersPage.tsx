@@ -24,11 +24,15 @@ const paymentMethodLabel: Record<string, string> = {
 
 type PaymentTypeFilter = '' | 'MEMBERSHIP' | 'ORDER'
 
-const PAYMENT_TYPE_TABS: Array<{ label: string; value: PaymentTypeFilter }> = [
-  { label: 'Tất cả giao dịch', value: '' },
-  { label: 'Đơn hàng áo (Marketplace & Studio)', value: 'ORDER' },
-  { label: 'Gói Hội viên VIP', value: 'MEMBERSHIP' },
-]
+const SHOW_APPAREL_REVENUE = false as boolean
+
+const PAYMENT_TYPE_TABS: Array<{ label: string; value: PaymentTypeFilter }> = SHOW_APPAREL_REVENUE
+  ? [
+      { label: 'Tất cả giao dịch', value: '' },
+      { label: 'Đơn hàng áo (Marketplace & Studio)', value: 'ORDER' },
+      { label: 'Gói Hội viên VIP', value: 'MEMBERSHIP' },
+    ]
+  : [{ label: 'Gói Hội viên VIP', value: 'MEMBERSHIP' }]
 
 type OrderItemDetail = {
   name?: string
@@ -74,7 +78,7 @@ const errorMessage = (error: unknown, fallback: string) =>
 export function AdminPaymentOrdersPage() {
   const [payments, setPayments] = useState<AdminPayment[]>([])
   const [summary, setSummary] = useState<PaymentSummary | null>(null)
-  const [type, setType] = useState<PaymentTypeFilter>('')
+  const [type, setType] = useState<PaymentTypeFilter>(SHOW_APPAREL_REVENUE ? '' : 'MEMBERSHIP')
   const [status, setStatus] = useState('')
   const [method, setMethod] = useState('')
   const [search, setSearch] = useState('')
@@ -209,10 +213,14 @@ export function AdminPaymentOrdersPage() {
         <div>
           <p className="text-xs font-bold uppercase tracking-[.18em] text-cyan-400">QUẢN TRỊ GIAO DỊCH &amp; ĐỐI SOÁT</p>
           <h1 className="mt-2 font-heading text-3xl font-bold normal-case tracking-normal text-slate-100">
-            Quản lý Thanh toán Đơn hàng &amp; Gói Hội viên
+            {SHOW_APPAREL_REVENUE
+              ? 'Quản lý Thanh toán Đơn hàng & Gói Hội viên'
+              : 'Quản lý Thanh toán Gói Hội viên VIP'}
           </h1>
           <p className="mt-2 text-sm text-slate-400">
-            Tách bạch rõ ràng dòng tiền thanh toán mua Áo thun trên Marketplace/Studio và thanh toán nâng cấp Gói Hội viên VIP.
+            {SHOW_APPAREL_REVENUE
+              ? 'Tách bạch rõ ràng dòng tiền thanh toán mua Áo thun trên Marketplace/Studio và thanh toán nâng cấp Gói Hội viên VIP.'
+              : 'Đối soát giao dịch nâng cấp gói PREMIUM (18.000 ₫) & PRO STUDIO (36.000 ₫).'}
           </p>
         </div>
 
@@ -250,28 +258,30 @@ export function AdminPaymentOrdersPage() {
         </div>
       </div>
 
-      {/* ── Bảng tóm tắt tách biệt 2 luồng thanh toán (Đơn áo vs Gói hội viên) ── */}
+      {/* ── Bảng tóm tắt luồng thanh toán ── */}
       {summary && (
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-xl border border-blue-400/20 bg-[#0F172A] p-4">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center rounded-md border border-blue-400/30 bg-blue-500/15 px-2.5 py-1 text-xs font-bold text-blue-300">
-                01 · Thanh toán Mua Áo (Marketplace &amp; Studio)
-              </span>
-              <span className="text-xs text-slate-400">{summary.orderPaidCount} đơn thành công</span>
+        <div className={`grid gap-4 ${SHOW_APPAREL_REVENUE ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+          {SHOW_APPAREL_REVENUE && (
+            <div className="rounded-xl border border-blue-400/20 bg-[#0F172A] p-4">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center rounded-md border border-blue-400/30 bg-blue-500/15 px-2.5 py-1 text-xs font-bold text-blue-300">
+                  01 · Thanh toán Mua Áo (Marketplace &amp; Studio)
+                </span>
+                <span className="text-xs text-slate-400">{summary.orderPaidCount} đơn thành công</span>
+              </div>
+              <p className="mt-3 text-2xl font-bold tracking-normal text-cyan-400">
+                {formatVND(summary.totalOrderPaidRevenue)}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-400">
+                Bao gồm đơn mua thiết kế của Creator trên Marketplace (trích 5% hoa hồng bản quyền) và đơn tùy chỉnh Studio 3D.
+              </p>
             </div>
-            <p className="mt-3 text-2xl font-bold tracking-normal text-cyan-400">
-              {formatVND(summary.totalOrderPaidRevenue)}
-            </p>
-            <p className="mt-1.5 text-xs text-slate-400">
-              Bao gồm đơn mua thiết kế của Creator trên Marketplace (trích 5% hoa hồng bản quyền) và đơn tùy chỉnh Studio 3D.
-            </p>
-          </div>
+          )}
 
           <div className="rounded-xl border border-cyan-400/25 bg-[#0F172A] p-4">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center rounded-md border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 text-xs font-bold text-cyan-300">
-                02 · Thanh toán Gói Hội viên VIP
+                {SHOW_APPAREL_REVENUE ? '02 · Thanh toán Gói Hội viên VIP' : '01 · Thanh toán Gói Hội viên VIP'}
               </span>
               <span className="text-xs text-slate-400">{summary.membershipPaidCount} gói đã kích hoạt</span>
             </div>
@@ -286,15 +296,31 @@ export function AdminPaymentOrdersPage() {
           <div className="rounded-xl border border-amber-400/20 bg-[#0F172A] p-4">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center rounded-md border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300">
-                03 · Giao dịch Chờ Xác Nhận
+                {SHOW_APPAREL_REVENUE ? '03 · Giao dịch Chờ Xác Nhận' : '02 · Giao dịch Hội viên Chờ Xác Nhận'}
               </span>
-              <span className="text-xs text-slate-400">Cần đối soát VietQR / COD</span>
+              <span className="text-xs text-slate-400">
+                {SHOW_APPAREL_REVENUE ? 'Cần đối soát VietQR / COD' : 'Cần đối soát VietQR / MoMo'}
+              </span>
             </div>
             <p className="mt-3 text-2xl font-bold tracking-normal text-slate-100">
-              {(summary.pendingOrderCount + summary.pendingMembershipCount).toLocaleString()} giao dịch
+              {(SHOW_APPAREL_REVENUE
+                ? summary.pendingOrderCount + summary.pendingMembershipCount
+                : summary.pendingMembershipCount
+              ).toLocaleString()}{' '}
+              giao dịch
             </p>
             <p className="mt-1.5 text-xs text-slate-400">
-              Đang chờ xử lý: <strong className="text-blue-300">{summary.pendingOrderCount} đơn áo</strong> · <strong className="text-cyan-300">{summary.pendingMembershipCount} gói hội viên</strong>.
+              {SHOW_APPAREL_REVENUE ? (
+                <>
+                  Đang chờ xử lý: <strong className="text-blue-300">{summary.pendingOrderCount} đơn áo</strong> ·{' '}
+                  <strong className="text-cyan-300">{summary.pendingMembershipCount} gói hội viên</strong>.
+                </>
+              ) : (
+                <>
+                  Đang chờ duyệt kích hoạt:{' '}
+                  <strong className="text-cyan-300">{summary.pendingMembershipCount} gói hội viên</strong>.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -303,7 +329,11 @@ export function AdminPaymentOrdersPage() {
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-blue-400/15 bg-[#0F172A] p-4">
         <input
           type="text"
-          placeholder="Tìm theo mã đơn, mã GD, khách hàng, email..."
+          placeholder={
+            SHOW_APPAREL_REVENUE
+              ? 'Tìm theo mã đơn, mã GD, khách hàng, email...'
+              : 'Tìm theo mã giao dịch, khách hàng, email...'
+          }
           value={search}
           onChange={(event) => {
             setLoading(true)
@@ -468,7 +498,7 @@ export function AdminPaymentOrdersPage() {
 
                       <td className="px-4 py-3">
                         <p className="font-bold text-cyan-400">{formatVND(payment.amount)}</p>
-                        {payment.orderId && creatorRoyalty > 0 ? (
+                        {SHOW_APPAREL_REVENUE && payment.orderId && creatorRoyalty > 0 ? (
                           <p className="mt-0.5 text-[11px] text-amber-300">
                             Hoa hồng Creator: {formatVND(creatorRoyalty)}
                           </p>

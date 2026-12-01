@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
 import ShirtCanvas3D from '@/components/studio/ShirtCanvas3D'
-import homepage0 from '@/assets/homepage0.png'
+import homepage0 from '@/assets/homepage0-hero.png'
 import logoSvg from '@/assets/logo1.png'
 import { MarketplaceService, type MarketplaceDesign } from '@/services/marketplace.api'
 import { formatVND, optimizeCloudinaryUrl } from '@/utils/format'
@@ -482,21 +482,21 @@ export function HomePage() {
       {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
           SECTION 1 — HERO: ĐỊNH HÌNH RÕ SẢN PHẨM CHÍNH LÀ ÁO THUN 3D & AI
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="relative min-h-[88vh] flex flex-col justify-center px-6 md:px-12 pt-28 pb-16 overflow-hidden bg-white">
-        <div className="w-full max-w-7xl mx-auto flex justify-between items-center mb-6 md:mb-10 font-bold uppercase tracking-widest z-20 relative">
-          <img src={logoSvg} alt="ALTERA Logo" className="h-6 md:h-10 w-auto object-contain" />
-          <span className="text-[#0011FF] text-[11px] tracking-[0.2em]">
+      <section className="relative min-h-[88vh] flex flex-col justify-center px-6 md:px-12 pt-24 md:pt-28 pb-14 overflow-hidden bg-white">
+        <div className="w-full max-w-7xl mx-auto flex justify-between items-center mb-6 md:mb-8 font-bold uppercase tracking-widest z-20 relative">
+          <img src={logoSvg} alt="ALTERA Logo" className="h-7 md:h-11 w-auto object-contain" />
+          <span className="text-[#0011FF] text-xs md:text-sm tracking-[0.2em]">
             THƯƠNG HIỆU ÁO THUN THIẾT KẾ 3D &amp; AI
           </span>
         </div>
 
-        <div className="w-full max-w-7xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-4 items-center">
+        <div className="w-full max-w-7xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-4 items-center">
           <div className="lg:col-span-7 relative z-30">
-            <span className="text-[#0011FF] text-xs md:text-sm font-bold uppercase tracking-[0.25em] mb-6 md:mb-8 block">
+            <span className="text-[#0011FF] text-sm md:text-base font-bold uppercase tracking-[0.22em] mb-5 md:mb-7 block">
               ALTERA · ÁO THUN COTTON 280GSM CHỦ ĐẠO
             </span>
             <motion.h1
-              className="font-heading text-[clamp(2.35rem,4.7vw,4.5rem)] leading-[1.32] tracking-normal uppercase font-black select-none mt-2"
+              className="font-heading text-[clamp(2.55rem,5vw,4.85rem)] leading-[1.28] tracking-normal uppercase font-black select-none mt-2"
               initial={{ opacity: 0, x: -30 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.8 }}
@@ -510,7 +510,7 @@ export function HomePage() {
             </motion.h1>
 
             <motion.p
-              className="font-rader mt-7 md:mt-9 text-sm md:text-base font-normal leading-relaxed max-w-xl text-blue-950/90 tracking-normal"
+              className="font-rader mt-7 md:mt-9 text-base md:text-lg font-normal leading-relaxed max-w-2xl text-blue-950/90 tracking-normal"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.3, duration: 0.8 }}
@@ -521,33 +521,34 @@ export function HomePage() {
             <div className="mt-8 flex flex-wrap gap-3.5">
               <Link
                 to="/design"
-                className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-[#0011FF] via-[#0055FF] to-[#0099FF] px-7 py-3.5 text-xs font-bold uppercase tracking-widest text-white transition hover:opacity-95"
+                className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-[#0011FF] via-[#0055FF] to-[#0099FF] px-8 py-4 text-xs md:text-sm font-bold uppercase tracking-widest text-white transition hover:opacity-95"
               >
                 Thiết kế Áo Thun 3D ngay
               </Link>
               <Link
                 to="/marketplace"
-                className="inline-flex items-center justify-center rounded-xl border-2 border-[#0011FF] bg-white px-7 py-3.5 text-xs font-bold uppercase tracking-widest text-[#0011FF] transition hover:bg-[#0011FF] hover:text-white"
+                className="inline-flex items-center justify-center rounded-xl border-2 border-[#0011FF] bg-white px-8 py-4 text-xs md:text-sm font-bold uppercase tracking-widest text-[#0011FF] transition hover:bg-[#0011FF] hover:text-white"
               >
                 Khám phá Sàn Áo Thun ({trending.length || '20+'})
               </Link>
             </div>
           </div>
 
-          <div className="lg:col-span-5 relative z-20 flex justify-center lg:justify-end">
+          <div className="lg:col-span-5 relative z-20 flex justify-center lg:justify-center lg:-my-8 lg:-ml-6 lg:-mr-6">
             <motion.img
               src={homepage0}
               alt="Áo Thun 3D ALTERA"
-              className="w-full max-w-[440px] lg:max-w-[520px] h-auto object-contain drop-shadow-[0_30px_60px_rgba(0,17,255,0.18)] select-none transform hover:scale-105 transition-transform duration-500"
+              className="w-full max-w-[480px] lg:max-w-none lg:w-[112%] xl:w-[116%] max-h-[600px] lg:max-h-[700px] h-auto object-contain drop-shadow-[0_30px_60px_rgba(0,17,255,0.18)] select-none"
               initial={{ opacity: 0, scale: 0.95, x: 30 }}
               animate={{ opacity: 1, scale: 1, x: 0 }}
+              whileHover={{ scale: 1.04 }}
               transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
             />
           </div>
         </div>
 
         {/* 4 Core Highlights of ALTERA's Single Flagship T-Shirt */}
-        <div className="w-full max-w-7xl mx-auto mt-14 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 relative z-20">
+        <div className="w-full max-w-7xl mx-auto mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 relative z-20">
           {TSHIRT_HERO_HIGHLIGHTS.map((item) =>
             item.to.startsWith('#') ? (
               <a

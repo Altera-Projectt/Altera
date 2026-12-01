@@ -213,16 +213,16 @@ export function MembershipPage() {
       {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
           SECTION 1 — MEMBERSHIP HERO & SLIDER
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <section className="relative min-h-[90vh] bg-black text-white py-24 flex items-center overflow-hidden">
+      <section className="relative min-h-[90vh] bg-black text-white py-16 lg:py-20 flex items-center overflow-hidden">
         {/* Background Image */}
         <div className="absolute inset-0 z-0">
           <img src={homepage2} alt="Altera Membership Background" className="w-full h-full object-cover opacity-60" />
           <div className="absolute inset-0 bg-gradient-to-r from-black via-black/80 to-transparent"></div>
         </div>
 
-        <div className="max-w-[var(--spacing-contentMax)] mx-auto w-full relative z-10 flex flex-col lg:flex-row justify-between items-center px-8 md:px-14 lg:px-20 gap-12">
+        <div className="max-w-6xl mx-auto w-full relative z-10 flex flex-col lg:flex-row justify-center items-center px-6 md:px-10 lg:px-12 gap-10 lg:gap-12 xl:gap-14">
           {/* Left Text Content */}
-          <div className="w-full lg:flex-1 lg:max-w-2xl">
+          <div className="w-full lg:max-w-xl">
             {isAuthenticated && user && (
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/40 bg-[#0F172A]/90 px-4 py-1.5 text-xs font-bold text-cyan-400 mb-5 shadow-[0_0_20px_rgba(34,211,238,0.2)]">
                 <Crown className="h-4 w-4 text-amber-400" />
@@ -263,7 +263,7 @@ export function MembershipPage() {
           </div>
 
           {/* Right Cards Slider - EXACTLY 1 CARD VISIBLE AT A TIME */}
-          <div className="w-full lg:w-auto flex flex-col items-center lg:items-end shrink-0">
+          <div className="w-full lg:w-auto flex flex-col items-center shrink-0">
             {/* Quick tier switcher tabs */}
             <div className="mb-4 flex items-center gap-1.5 rounded-full bg-[#0F172A]/90 p-1.5 border border-cyan-400/30">
               {[
@@ -512,18 +512,26 @@ export function MembershipPage() {
 
             <div className="mt-6 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-6 items-center rounded-xl border border-cyan-400/20 bg-[#0A1122] p-5 overflow-hidden">
               {/* QR Code */}
-              <div className="flex flex-col items-center rounded-xl bg-white p-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.4)] mx-auto w-full max-w-[210px]">
-                {loadingTransfer ? (
-                  <div className="flex h-44 w-44 flex-col items-center justify-center gap-2 text-slate-600">
-                    <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
-                    <span className="text-xs font-medium">Đang tạo mã VietQR...</span>
+              <div className="relative flex flex-col items-center rounded-xl bg-white p-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.4)] mx-auto w-full max-w-[210px]">
+                {qrCodeUrl ? (
+                  <div className="relative h-44 w-44 flex items-center justify-center">
+                    <img
+                      src={qrCodeUrl}
+                      alt={`Mã VietQR nâng cấp gói ${upgradeModalTier}`}
+                      className="h-44 w-44 object-contain"
+                    />
+                    {loadingTransfer && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/75 backdrop-blur-[1px] rounded">
+                        <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                        <span className="text-[11px] font-semibold text-slate-700 mt-1">Đang đồng bộ giao dịch...</span>
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  <img
-                    src={qrCodeUrl}
-                    alt={`Mã VietQR nâng cấp gói ${upgradeModalTier}`}
-                    className="h-44 w-44 object-contain"
-                  />
+                  <div className="flex h-44 w-44 flex-col items-center justify-center gap-2 text-slate-600">
+                    <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+                    <span className="text-xs font-medium">Đang tải mã VietQR...</span>
+                  </div>
                 )}
                 <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 whitespace-nowrap">
                   <QrCode className="h-3.5 w-3.5 text-blue-600 shrink-0" /> Quét mã bằng App Ngân hàng

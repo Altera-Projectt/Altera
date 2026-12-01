@@ -20,6 +20,9 @@ type RevenueDayItem = {
   revenue: number
   apparelRevenue?: number
   membershipRevenue?: number
+  premiumRevenue?: number
+  proRevenue?: number
+  membershipTransactions?: number
   transactions: number
 }
 
@@ -85,7 +88,10 @@ type DashboardData = {
   revenue: number
   apparelRevenue: number
   membershipRevenue: number
+  premiumRevenue?: number
+  proRevenue?: number
   paidTransactions: number
+  membershipPaidTransactions?: number
   revenueBreakdown?: RevenueBreakdown
   topSellers?: Array<TopSellerItem>
   revenueByDay: Array<RevenueDayItem>
@@ -99,8 +105,13 @@ type RevenueChartPoint = {
   revenue: number
   apparelRevenue: number
   membershipRevenue: number
+  premiumRevenue: number
+  proRevenue: number
+  membershipTransactions: number
   transactions: number
 }
+
+const SHOW_APPAREL_REVENUE = false as boolean
 
 const TIME_RANGES: Array<{ label: string; value: 7 | 30 | 90 }> = [
   { label: '7 ngày', value: 7 },
@@ -175,7 +186,15 @@ export function AdminDashboardPage() {
 
     const byDate = new Map<
       string,
-      { revenue: number; apparelRevenue: number; membershipRevenue: number; transactions: number }
+      {
+        revenue: number
+        apparelRevenue: number
+        membershipRevenue: number
+        premiumRevenue: number
+        proRevenue: number
+        membershipTransactions: number
+        transactions: number
+      }
     >()
 
     for (const item of rawDays) {
@@ -192,6 +211,9 @@ export function AdminDashboardPage() {
         revenue: rev,
         apparelRevenue: apparel,
         membershipRevenue: membership,
+        premiumRevenue: Number(item.premiumRevenue ?? 0),
+        proRevenue: Number(item.proRevenue ?? 0),
+        membershipTransactions: Number(item.membershipTransactions ?? 0),
         transactions: Number(item.transactions ?? 0),
       })
     }
@@ -212,6 +234,9 @@ export function AdminDashboardPage() {
           revenue: 0,
           apparelRevenue: 0,
           membershipRevenue: 0,
+          premiumRevenue: 0,
+          proRevenue: 0,
+          membershipTransactions: 0,
           transactions: 0,
         })
       }
@@ -228,6 +253,9 @@ export function AdminDashboardPage() {
             revenue: 0,
             apparelRevenue: 0,
             membershipRevenue: 0,
+            premiumRevenue: 0,
+            proRevenue: 0,
+            membershipTransactions: 0,
             transactions: 0,
           })
         }
@@ -235,6 +263,9 @@ export function AdminDashboardPage() {
         bucket.revenue += values.revenue
         bucket.apparelRevenue += values.apparelRevenue
         bucket.membershipRevenue += values.membershipRevenue
+        bucket.premiumRevenue += values.premiumRevenue
+        bucket.proRevenue += values.proRevenue
+        bucket.membershipTransactions += values.membershipTransactions
         bucket.transactions += values.transactions
       }
 
@@ -258,6 +289,9 @@ export function AdminDashboardPage() {
         revenue: found ? found.revenue : 0,
         apparelRevenue: found ? found.apparelRevenue : 0,
         membershipRevenue: found ? found.membershipRevenue : 0,
+        premiumRevenue: found ? found.premiumRevenue : 0,
+        proRevenue: found ? found.proRevenue : 0,
+        membershipTransactions: found ? found.membershipTransactions : 0,
         transactions: found ? found.transactions : 0,
       })
     }
@@ -265,14 +299,55 @@ export function AdminDashboardPage() {
     return dailyPoints
   }, [data, days])
 
+  const hasTierBreakdown = useMemo(
+    () => revenueChartData.some((p) => p.premiumRevenue > 0 || p.proRevenue > 0),
+    [revenueChartData]
+  )
+
+  const vipSummary = useMemo(() => {
+    const premiumTotal =
+      data?.premiumRevenue !== undefined
+        ? Number(data.premiumRevenue)
+        : revenueChartData.reduce((s, p) => s + p.premiumRevenue, 0)
+    const proTotal =
+      data?.proRevenue !== undefined
+        ? Number(data.proRevenue)
+        : revenueChartData.reduce((s, p) => s + p.proRevenue, 0)
+    const chartTx = revenueChartData.reduce((s, p) => s + p.membershipTransactions, 0)
+    const txCount = data?.membershipPaidTransactions ?? chartTx
+    return {
+      premiumTotal,
+      proTotal,
+      txCount,
+    }
+  }, [data, revenueChartData])
+
   const breakdown = useMemo(() => {
     const rb = data?.revenueBreakdown
     const commissionRate = rb?.commissionRate ?? 0.05
     const commissionPercent = Math.round(commissionRate * 100)
     const platformPercent = 100 - commissionPercent
+    const membershipRevenue = rb?.membershipRevenue ?? data?.membershipRevenue ?? 0
+
+    if (!SHOW_APPAREL_REVENUE) {
+      return {
+        commissionRate,
+        commissionPercent,
+        platformPercent,
+        totalGmv: membershipRevenue,
+        apparelRevenue: 0,
+        membershipRevenue,
+        marketplaceGrossSales: 0,
+        sellerRoyaltyPayout: 0,
+        platformCommissionFromMarketplace: 0,
+        directStudioRevenue: 0,
+        netPlatformRevenue: membershipRevenue,
+        leaderboardGrossTotal: 0,
+      }
+    }
+
     const totalGmv = rb?.totalGmv ?? data?.revenue ?? 0
     const apparelRevenue = rb?.apparelRevenue ?? data?.apparelRevenue ?? 0
-    const membershipRevenue = rb?.membershipRevenue ?? data?.membershipRevenue ?? 0
     const leaderboardGrossTotal =
       rb?.leaderboardGrossTotal ??
       (data?.topSellers ?? []).reduce((sum, item) => sum + Number(item.grossSales || 0), 0)
@@ -323,7 +398,7 @@ export function AdminDashboardPage() {
         },
         {
           code: '02',
-          label: 'Hồ sơ nhà thiết kế (Sellers)',
+          label: SHOW_APPAREL_REVENUE ? 'Hồ sơ nhà thiết kế (Sellers)' : 'Hồ sơ nhà thiết kế',
           value: data.designerProfiles,
           hint: `${data.totalCustomers.toLocaleString()} tài khoản khách hàng`,
         },
@@ -341,38 +416,56 @@ export function AdminDashboardPage() {
           hint: `${data.failedPayments.toLocaleString()} giao dịch thất bại`,
           href: '/admin/payments',
         },
-        {
-          code: '05',
-          label: 'Tổng dòng tiền (GMV)',
-          value: formatVND(data.revenue),
-          hint: `Trong ${rangeLabel} · gồm đơn áo và hội viên`,
-        },
-        {
-          code: '06',
-          label: 'Doanh thu đơn hàng áo',
-          value: formatVND(data.apparelRevenue),
-          hint: 'Thanh toán mua áo Marketplace & Studio 3D',
-        },
-        {
-          code: '07',
-          label: 'Doanh thu gói Hội viên VIP',
-          value: formatVND(data.membershipRevenue),
-          hint: 'Thanh toán nâng cấp gói PREMIUM / PRO',
-        },
-        {
-          code: '08',
-          label: 'Giao dịch thành công',
-          value: data.paidTransactions,
-          hint: `Đã xác nhận thanh toán trong ${rangeLabel}`,
-          href: '/admin/payments',
-        },
-        {
-          code: '09',
-          label: 'Kho phôi áo (Base Models)',
-          value: data.activeProducts,
-          hint: 'Mẫu phôi hoạt động cho Studio 3D & AI',
-          href: '/admin/products',
-        },
+        ...(SHOW_APPAREL_REVENUE
+          ? [
+              {
+                code: '05',
+                label: 'Tổng dòng tiền (GMV)',
+                value: formatVND(data.revenue),
+                hint: `Trong ${rangeLabel} · gồm đơn áo và hội viên`,
+              },
+              {
+                code: '06',
+                label: 'Doanh thu đơn hàng áo',
+                value: formatVND(data.apparelRevenue),
+                hint: 'Thanh toán mua áo Marketplace & Studio 3D',
+              },
+              {
+                code: '07',
+                label: 'Doanh thu gói Hội viên VIP',
+                value: formatVND(data.membershipRevenue),
+                hint: 'Thanh toán nâng cấp gói PREMIUM / PRO',
+              },
+              {
+                code: '08',
+                label: 'Giao dịch thành công',
+                value: data.paidTransactions,
+                hint: `Đã xác nhận thanh toán trong ${rangeLabel}`,
+                href: '/admin/payments',
+              },
+              {
+                code: '09',
+                label: 'Kho phôi áo (Base Models)',
+                value: data.activeProducts,
+                hint: 'Mẫu phôi hoạt động cho Studio 3D & AI',
+                href: '/admin/products',
+              },
+            ]
+          : [
+              {
+                code: '05',
+                label: 'Doanh thu gói Hội viên VIP',
+                value: formatVND(data.membershipRevenue),
+                hint: `Trong ${rangeLabel} · gói PREMIUM & PRO STUDIO`,
+              },
+              {
+                code: '06',
+                label: 'Giao dịch nâng cấp VIP',
+                value: vipSummary.txCount > 0 ? vipSummary.txCount : data.paidTransactions,
+                hint: `Đã xác nhận thanh toán trong ${rangeLabel}`,
+                href: '/admin/payments',
+              },
+            ]),
       ]
     : []
 
@@ -384,10 +477,14 @@ export function AdminDashboardPage() {
             ALTERA · ADMIN CONTROL CENTER
           </p>
           <h1 className="mt-2 text-2xl font-bold normal-case tracking-normal text-slate-100 sm:text-3xl">
-            Tổng quan Doanh thu & Bảng xếp hạng Người bán
+            {SHOW_APPAREL_REVENUE
+              ? 'Tổng quan Doanh thu & Bảng xếp hạng Người bán'
+              : 'Tổng quan Doanh thu Gói Hội viên VIP'}
           </h1>
           <p className="mt-2 text-sm text-slate-400">
-            Phân tích minh bạch các nguồn thu (Hoa hồng Sàn, Doanh thu Người bán Marketplace, Gói Hội viên VIP) và vinh danh các Creator có doanh số nổi bật.
+            {SHOW_APPAREL_REVENUE
+              ? 'Phân tích minh bạch các nguồn thu (Hoa hồng Sàn, Doanh thu Người bán Marketplace, Gói Hội viên VIP) và vinh danh các Creator có doanh số nổi bật.'
+              : 'Theo dõi tăng trưởng doanh thu và lượt đăng ký các gói hội viên PREMIUM (18.000 ₫) & PRO STUDIO (36.000 ₫) theo thời gian thực.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -395,7 +492,9 @@ export function AdminDashboardPage() {
             to="/admin/payments"
             className="inline-flex items-center rounded-lg border border-cyan-400/30 bg-[#162038] px-3.5 py-2 text-xs font-semibold text-cyan-400 transition-colors hover:bg-blue-600 hover:text-slate-100"
           >
-            Đối soát Thanh toán Đơn áo & Hội viên
+            {SHOW_APPAREL_REVENUE
+              ? 'Đối soát Thanh toán Đơn áo & Hội viên'
+              : 'Đối soát Thanh toán Gói Hội viên'}
           </Link>
           <Link
             to="/admin/designs"
@@ -428,121 +527,205 @@ export function AdminDashboardPage() {
         data && (
           <>
             {/* ── PHẦN 1: CƠ CẤU NGUỒN THU & PHÂN CHIA HOA HỒNG (REVENUE STREAMS BREAKDOWN) ── */}
-            <article className={panel}>
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-blue-400/15 pb-4">
-                <div>
-                  <div className="inline-flex items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-400">
-                    Bóc tách dòng tiền minh bạch
+            {SHOW_APPAREL_REVENUE ? (
+              <article className={panel}>
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-blue-400/15 pb-4">
+                  <div>
+                    <div className="inline-flex items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-400">
+                      Bóc tách dòng tiền minh bạch
+                    </div>
+                    <h2 className="mt-2 text-base font-bold normal-case tracking-normal text-slate-100 sm:text-lg">
+                      Cơ cấu Nguồn thu Hệ thống & Phân chia Hoa hồng Người bán
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Làm rõ nguồn thu từ <span className="font-semibold text-slate-200">Đơn hàng Áo thun (Marketplace & Studio 3D)</span>, <span className="font-semibold text-cyan-400">Hoa hồng trả cho Người bán ({breakdown.commissionPercent}%)</span>, <span className="font-semibold text-blue-400">Phí Sàn & Sản xuất ({breakdown.platformPercent}%)</span> và <span className="font-semibold text-amber-400">Gói Hội viên VIP (100% về Sàn)</span>.
+                    </p>
                   </div>
-                  <h2 className="mt-2 text-base font-bold normal-case tracking-normal text-slate-100 sm:text-lg">
-                    Cơ cấu Nguồn thu Hệ thống & Phân chia Hoa hồng Người bán
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Làm rõ nguồn thu từ <span className="font-semibold text-slate-200">Đơn hàng Áo thun (Marketplace & Studio 3D)</span>, <span className="font-semibold text-cyan-400">Hoa hồng trả cho Người bán ({breakdown.commissionPercent}%)</span>, <span className="font-semibold text-blue-400">Phí Sàn & Sản xuất ({breakdown.platformPercent}%)</span> và <span className="font-semibold text-amber-400">Gói Hội viên VIP (100% về Sàn)</span>.
-                  </p>
-                </div>
-                <div className="rounded-lg border border-blue-400/20 bg-[#0A1122] px-3 py-2 text-right">
-                  <p className="text-[11px] font-medium text-slate-400">Tỷ lệ chia sẻ bản quyền Creator</p>
-                  <p className="mt-0.5 text-xs font-bold tracking-normal text-cyan-400">
-                    Creator {breakdown.commissionPercent}% · Sàn & Sản xuất {breakdown.platformPercent}%
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-                {/* Card 1: Thực thu Nền tảng ALTERA */}
-                <div className="rounded-xl border border-cyan-400/30 bg-gradient-to-b from-[#162038] to-[#0A1122] p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold tracking-normal text-cyan-400">
-                      1. Thực thu Nền tảng ALTERA
-                    </span>
-                    <span className="rounded-md bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
-                      Net Platform
-                    </span>
-                  </div>
-                  <p className="mt-2.5 text-xl font-bold tracking-normal text-slate-100 sm:text-2xl">
-                    {formatVND(breakdown.netPlatformRevenue)}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                    Tổng thu thực tế về ALTERA sau khi trừ hoa hồng bản quyền trả cho Nhà thiết kế.
-                  </p>
-                  <div className="mt-3 flex items-center justify-between border-t border-blue-400/15 pt-2.5 text-[11px] text-slate-300">
-                    <span>Tổng GMV ({rangeLabel}):</span>
-                    <span className="font-semibold text-cyan-400">{formatVND(breakdown.totalGmv)}</span>
+                  <div className="rounded-lg border border-blue-400/20 bg-[#0A1122] px-3 py-2 text-right">
+                    <p className="text-[11px] font-medium text-slate-400">Tỷ lệ chia sẻ bản quyền Creator</p>
+                    <p className="mt-0.5 text-xs font-bold tracking-normal text-cyan-400">
+                      Creator {breakdown.commissionPercent}% · Sàn & Sản xuất {breakdown.platformPercent}%
+                    </p>
                   </div>
                 </div>
 
-                {/* Card 2: Doanh số Người bán trên Marketplace */}
-                <div className="rounded-xl border border-blue-400/20 bg-[#0A1122] p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold tracking-normal text-slate-100">
-                      2. Doanh số của Người bán (Sellers)
-                    </span>
-                    <span className="rounded-md bg-blue-500/15 px-2 py-0.5 text-[10px] font-bold text-blue-300">
-                      Gross Sales
-                    </span>
+                <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {/* Card 1: Thực thu Nền tảng ALTERA */}
+                  <div className="rounded-xl border border-cyan-400/30 bg-gradient-to-b from-[#162038] to-[#0A1122] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-normal text-cyan-400">
+                        1. Thực thu Nền tảng ALTERA
+                      </span>
+                      <span className="rounded-md bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
+                        Net Platform
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-xl font-bold tracking-normal text-slate-100 sm:text-2xl">
+                      {formatVND(breakdown.netPlatformRevenue)}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                      Tổng thu thực tế về ALTERA sau khi trừ hoa hồng bản quyền trả cho Nhà thiết kế.
+                    </p>
+                    <div className="mt-3 flex items-center justify-between border-t border-blue-400/15 pt-2.5 text-[11px] text-slate-300">
+                      <span>Tổng GMV ({rangeLabel}):</span>
+                      <span className="font-semibold text-cyan-400">{formatVND(breakdown.totalGmv)}</span>
+                    </div>
                   </div>
-                  <p className="mt-2.5 text-xl font-bold tracking-normal text-blue-400 sm:text-2xl">
-                    {formatVND(breakdown.marketplaceGrossSales)}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                    Tổng giá trị đơn hàng áo thun bán ra từ các mẫu thiết kế của Người dùng / Creator trên sàn.
-                  </p>
-                  <div className="mt-3 flex items-center justify-between border-t border-blue-400/15 pt-2.5 text-[11px] text-slate-300">
-                    <span>Phí Sàn & Sản xuất ({breakdown.platformPercent}%):</span>
-                    <span className="font-semibold text-slate-100">
-                      {formatVND(breakdown.platformCommissionFromMarketplace)}
-                    </span>
+
+                  {/* Card 2: Doanh số Người bán trên Marketplace */}
+                  <div className="rounded-xl border border-blue-400/20 bg-[#0A1122] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-normal text-slate-100">
+                        2. Doanh số của Người bán (Sellers)
+                      </span>
+                      <span className="rounded-md bg-blue-500/15 px-2 py-0.5 text-[10px] font-bold text-blue-300">
+                        Gross Sales
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-xl font-bold tracking-normal text-blue-400 sm:text-2xl">
+                      {formatVND(breakdown.marketplaceGrossSales)}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                      Tổng giá trị đơn hàng áo thun bán ra từ các mẫu thiết kế của Người dùng / Creator trên sàn.
+                    </p>
+                    <div className="mt-3 flex items-center justify-between border-t border-blue-400/15 pt-2.5 text-[11px] text-slate-300">
+                      <span>Phí Sàn & Sản xuất ({breakdown.platformPercent}%):</span>
+                      <span className="font-semibold text-slate-100">
+                        {formatVND(breakdown.platformCommissionFromMarketplace)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card 3: Tiền Hoa hồng trả cho Người bán */}
+                  <div className="rounded-xl border border-blue-400/20 bg-[#0A1122] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-normal text-slate-100">
+                        3. Hoa hồng Người bán thực nhận
+                      </span>
+                      <span className="rounded-md bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
+                        {breakdown.commissionPercent}% Royalty
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-xl font-bold tracking-normal text-cyan-400 sm:text-2xl">
+                      {formatVND(breakdown.sellerRoyaltyPayout)}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                      Tiền bản quyền thiết kế ({breakdown.commissionPercent}% trên mỗi áo bán thành công) cộng trực tiếp vào ví Creator.
+                    </p>
+                    <div className="mt-3 flex items-center justify-between border-t border-blue-400/15 pt-2.5 text-[11px] text-slate-300">
+                      <span>Đơn Studio 3D trực tiếp:</span>
+                      <span className="font-semibold text-slate-100">
+                        {formatVND(breakdown.directStudioRevenue)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card 4: Doanh thu Gói Hội viên VIP */}
+                  <div className="rounded-xl border border-blue-400/20 bg-[#0A1122] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-normal text-slate-100">
+                        4. Doanh thu Gói Hội viên VIP
+                      </span>
+                      <span className="rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                        VIP 100%
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-xl font-bold tracking-normal text-amber-400 sm:text-2xl">
+                      {formatVND(breakdown.membershipRevenue)}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                      Doanh thu bán gói <span className="text-slate-200">PREMIUM (18.000 ₫)</span> & <span className="text-slate-200">PRO STUDIO (36.000 ₫)</span> — 100% thuộc về Sàn.
+                    </p>
+                    <div className="mt-3 flex items-center justify-between border-t border-blue-400/15 pt-2.5 text-[11px] text-slate-300">
+                      <span>Tỷ lệ biên lợi nhuận:</span>
+                      <span className="font-semibold text-amber-400">100% Doanh thu dịch vụ số</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            ) : (
+              <article className={panel}>
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-blue-400/15 pb-4">
+                  <div>
+                    <div className="inline-flex items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-400">
+                      Trọng tâm doanh thu Gói Hội viên
+                    </div>
+                    <h2 className="mt-2 text-base font-bold normal-case tracking-normal text-slate-100 sm:text-lg">
+                      Tổng hợp Doanh thu Gói PREMIUM &amp; PRO STUDIO
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Tập trung theo dõi hiệu quả bán gói <span className="font-semibold text-cyan-400">PREMIUM (18.000 ₫)</span> và <span className="font-semibold text-amber-400">PRO STUDIO (36.000 ₫)</span> — 100% doanh thu dịch vụ số thuộc về Sàn.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-blue-400/20 bg-[#0A1122] px-3 py-2 text-right">
+                    <p className="text-[11px] font-medium text-slate-400">Biên lợi nhuận dịch vụ số</p>
+                    <p className="mt-0.5 text-xs font-bold tracking-normal text-amber-400">
+                      100% Thực thu về ALTERA
+                    </p>
                   </div>
                 </div>
 
-                {/* Card 3: Tiền Hoa hồng trả cho Người bán */}
-                <div className="rounded-xl border border-blue-400/20 bg-[#0A1122] p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold tracking-normal text-slate-100">
-                      3. Hoa hồng Người bán thực nhận
-                    </span>
-                    <span className="rounded-md bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
-                      {breakdown.commissionPercent}% Royalty
-                    </span>
+                <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
+                  <div className="rounded-xl border border-cyan-400/30 bg-gradient-to-b from-[#162038] to-[#0A1122] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-normal text-cyan-400">
+                        Tổng doanh thu Gói Hội viên VIP ({rangeLabel})
+                      </span>
+                      <span className="rounded-md bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
+                        100% Net Platform
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-2xl font-bold tracking-normal text-slate-100 sm:text-3xl">
+                      {formatVND(breakdown.membershipRevenue)}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                      Doanh thu xác nhận từ các giao dịch nâng cấp gói <span className="text-slate-200">PREMIUM (18.000 ₫)</span> và <span className="text-slate-200">PRO STUDIO (36.000 ₫)</span>.
+                    </p>
                   </div>
-                  <p className="mt-2.5 text-xl font-bold tracking-normal text-cyan-400 sm:text-2xl">
-                    {formatVND(breakdown.sellerRoyaltyPayout)}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                    Tiền bản quyền thiết kế ({breakdown.commissionPercent}% trên mỗi áo bán thành công) cộng trực tiếp vào ví Creator.
-                  </p>
-                  <div className="mt-3 flex items-center justify-between border-t border-blue-400/15 pt-2.5 text-[11px] text-slate-300">
-                    <span>Đơn Studio 3D trực tiếp:</span>
-                    <span className="font-semibold text-slate-100">
-                      {formatVND(breakdown.directStudioRevenue)}
-                    </span>
-                  </div>
-                </div>
 
-                {/* Card 4: Doanh thu Gói Hội viên VIP */}
-                <div className="rounded-xl border border-blue-400/20 bg-[#0A1122] p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold tracking-normal text-slate-100">
-                      4. Doanh thu Gói Hội viên VIP
-                    </span>
-                    <span className="rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                      VIP 100%
-                    </span>
-                  </div>
-                  <p className="mt-2.5 text-xl font-bold tracking-normal text-amber-400 sm:text-2xl">
-                    {formatVND(breakdown.membershipRevenue)}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                    Doanh thu bán gói <span className="text-slate-200">PREMIUM (18.000 ₫)</span> & <span className="text-slate-200">PRO STUDIO (36.000 ₫)</span> — 100% thuộc về Sàn.
-                  </p>
-                  <div className="mt-3 flex items-center justify-between border-t border-blue-400/15 pt-2.5 text-[11px] text-slate-300">
-                    <span>Tỷ lệ biên lợi nhuận:</span>
-                    <span className="font-semibold text-amber-400">100% Doanh thu dịch vụ số</span>
+                  <div className="rounded-xl border border-blue-400/20 bg-[#0A1122] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-normal text-slate-100">
+                        Phân bổ Gói PREMIUM &amp; PRO STUDIO
+                      </span>
+                      <span className="rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                        VIP Subscriptions
+                      </span>
+                    </div>
+                    {hasTierBreakdown ? (
+                      <>
+                        <div className="mt-3 grid grid-cols-2 gap-3">
+                          <div className="rounded-lg border border-cyan-400/20 bg-[#162038]/60 p-2.5">
+                            <p className="text-[11px] text-slate-400">Gói PREMIUM (18k)</p>
+                            <p className="mt-0.5 text-lg font-bold tracking-normal text-cyan-400">
+                              {formatVND(vipSummary.premiumTotal)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-amber-400/20 bg-[#162038]/60 p-2.5">
+                            <p className="text-[11px] text-slate-400">Gói PRO STUDIO (36k)</p>
+                            <p className="mt-0.5 text-lg font-bold tracking-normal text-amber-400">
+                              {formatVND(vipSummary.proTotal)}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="mt-2.5 text-xs text-slate-400">
+                          Tổng cộng <strong className="text-slate-200">{vipSummary.txCount.toLocaleString()} lượt nâng cấp</strong> thành công trong {rangeLabel}.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="mt-2.5 text-xl font-bold tracking-normal text-amber-400 sm:text-2xl">
+                          100% Doanh thu dịch vụ số
+                        </p>
+                        <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                          PREMIUM <span className="font-semibold text-cyan-400">18.000 ₫/tháng</span> · PRO STUDIO <span className="font-semibold text-amber-400">36.000 ₫/tháng</span>.
+                        </p>
+                      </>
+                    )}
                   </div>
                 </div>
-              </div>
-            </article>
+              </article>
+            )}
 
             {/* ── PHẦN 2: BIỂU ĐỒ DOANH SỐ THEO THỜI GIAN ── */}
             <article className={panel}>
@@ -552,7 +735,15 @@ export function AdminDashboardPage() {
                     Biểu đồ biến động doanh thu ({rangeLabel} gần nhất)
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
-                    Tổng thanh toán: <span className="font-semibold text-cyan-400">{formatVND(data.revenue)}</span> · Đơn áo: <span className="font-semibold text-blue-400">{formatVND(data.apparelRevenue)}</span> · Hội viên VIP: <span className="font-semibold text-amber-400">{formatVND(data.membershipRevenue)}</span>
+                    {SHOW_APPAREL_REVENUE ? (
+                      <>
+                        Tổng thanh toán: <span className="font-semibold text-cyan-400">{formatVND(data.revenue)}</span> · Đơn áo: <span className="font-semibold text-blue-400">{formatVND(data.apparelRevenue)}</span> · Hội viên VIP: <span className="font-semibold text-amber-400">{formatVND(data.membershipRevenue)}</span>
+                      </>
+                    ) : (
+                      <>
+                        Tổng doanh thu Hội viên VIP ({rangeLabel}): <span className="font-semibold text-amber-400">{formatVND(data.membershipRevenue)}</span> · Tập trung gói <span className="font-semibold text-cyan-400">PREMIUM (18.000 ₫)</span> &amp; <span className="font-semibold text-amber-400">PRO STUDIO (36.000 ₫)</span>
+                      </>
+                    )}
                   </p>
                 </div>
                 <div
@@ -620,7 +811,11 @@ export function AdminDashboardPage() {
                       }}
                       labelFormatter={(_, payload) => {
                         const first = payload?.[0]?.payload as RevenueChartPoint | undefined
-                        return first?.tooltipLabel ?? ''
+                        if (!first) return ''
+                        if (!SHOW_APPAREL_REVENUE && first.membershipTransactions > 0) {
+                          return `${first.tooltipLabel} (${first.membershipTransactions} lượt)`
+                        }
+                        return first.tooltipLabel
                       }}
                       formatter={(value, name) => [
                         formatVND(Number(value ?? 0)),
@@ -632,33 +827,65 @@ export function AdminDashboardPage() {
                       height={32}
                       wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: '#cbd5e1' }}
                     />
-                    <Bar
-                      dataKey="revenue"
-                      name="Tổng doanh thu đã thanh toán"
-                      fill="#22d3ee"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={38}
-                    />
-                    <Bar
-                      dataKey="apparelRevenue"
-                      name="Doanh thu đơn áo (Marketplace & Studio)"
-                      fill="#3b82f6"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={38}
-                    />
-                    <Bar
-                      dataKey="membershipRevenue"
-                      name="Doanh thu gói Hội viên VIP"
-                      fill="#f59e0b"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={38}
-                    />
+                    {SHOW_APPAREL_REVENUE ? (
+                      <>
+                        <Bar
+                          dataKey="revenue"
+                          name="Tổng doanh thu đã thanh toán"
+                          fill="#22d3ee"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={38}
+                        />
+                        <Bar
+                          dataKey="apparelRevenue"
+                          name="Doanh thu đơn áo (Marketplace & Studio)"
+                          fill="#3b82f6"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={38}
+                        />
+                        <Bar
+                          dataKey="membershipRevenue"
+                          name="Doanh thu gói Hội viên VIP"
+                          fill="#f59e0b"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={38}
+                        />
+                      </>
+                    ) : hasTierBreakdown ? (
+                      <>
+                        <Bar
+                          dataKey="premiumRevenue"
+                          stackId="vip"
+                          name="Gói PREMIUM (18.000 ₫)"
+                          fill="#22d3ee"
+                          radius={[0, 0, 0, 0]}
+                          maxBarSize={28}
+                        />
+                        <Bar
+                          dataKey="proRevenue"
+                          stackId="vip"
+                          name="Gói PRO STUDIO (36.000 ₫)"
+                          fill="#f59e0b"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={28}
+                        />
+                      </>
+                    ) : (
+                      <Bar
+                        dataKey="membershipRevenue"
+                        name="Doanh thu gói Hội viên VIP (PREMIUM & PRO)"
+                        fill="#f59e0b"
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={28}
+                      />
+                    )}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </article>
 
             {/* ── PHẦN 3: BẢNG THỐNG KÊ DOANH THU NGƯỜI BÁN NỔI BẬT (TOP SELLERS LEADERBOARD) ── */}
+            {SHOW_APPAREL_REVENUE && (
             <article className={panel}>
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-blue-400/15 pb-4">
                 <div>
@@ -966,6 +1193,7 @@ export function AdminDashboardPage() {
                 </>
               )}
             </article>
+            )}
 
             {/* ── PHẦN 4: CHỈ SỐ VẬN HÀNH HỆ THỐNG (KPI CARDS - KHÔNG DÙNG ICON) ── */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

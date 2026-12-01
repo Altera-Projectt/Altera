@@ -21,12 +21,22 @@ type AdminUser = {
     accountName: string | null
     updatedAt?: string | null
   } | null
+  activityStats?: {
+    aiCount: number
+    draftsCount: number
+    unPublishedDraftsCount: number
+    publishedCount: number
+    ordersBoughtCount: number
+    totalSpent: number
+  }
   isActive?: boolean
   createdAt: string
 }
 
 type PageInfo = { total: number; page: number; limit: number; totalPages: number }
 type RoleTab = '' | 'USER' | 'ADMIN'
+
+const SHOW_APPAREL_REVENUE = false as boolean
 
 const ROLE_TABS: Array<{ label: string; value: RoleTab }> = [
   { label: 'Tất cả tài khoản', value: '' },
@@ -244,9 +254,10 @@ export function AdminUsersPage() {
                   'Mã tài khoản',
                   'Họ tên',
                   'Email',
-                  'TK Ngân hàng (Hoa hồng)',
+                  ...(SHOW_APPAREL_REVENUE ? ['TK Ngân hàng (Hoa hồng)'] : []),
                   'Gói hội viên',
                   'Thời hạn gói',
+                  SHOW_APPAREL_REVENUE ? 'Hoạt động (AI / Áo / Đơn)' : 'Hoạt động (AI / Thiết kế)',
                   'Vai trò',
                   'Trạng thái',
                   'Ngày tạo',
@@ -259,7 +270,7 @@ export function AdminUsersPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="p-10 text-center text-slate-400">Đang tải danh sách tài khoản…</td>
+                  <td colSpan={SHOW_APPAREL_REVENUE ? 11 : 10} className="p-10 text-center text-slate-400">Đang tải danh sách tài khoản…</td>
                 </tr>
               ) : (
                 items.map((user) => {
@@ -276,20 +287,22 @@ export function AdminUsersPage() {
                       <td className="px-3 py-2.5 text-slate-300">{user.email}</td>
 
                       {/* TK Ngân Hàng */}
-                      <td className="px-3 py-2.5">
-                        {user.bankAccount?.accountNumber ? (
-                          <div className="flex flex-col">
-                            <span className="font-mono text-xs font-bold text-cyan-400">
-                              {user.bankAccount.bankCode} • {user.bankAccount.accountNumber}
-                            </span>
-                            <span className="text-[10px] uppercase text-slate-400">
-                              {user.bankAccount.accountName}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-500">Chưa cập nhật</span>
-                        )}
-                      </td>
+                      {SHOW_APPAREL_REVENUE && (
+                        <td className="px-3 py-2.5">
+                          {user.bankAccount?.accountNumber ? (
+                            <div className="flex flex-col">
+                              <span className="font-mono text-xs font-bold text-cyan-400">
+                                {user.bankAccount.bankCode} • {user.bankAccount.accountNumber}
+                              </span>
+                              <span className="text-[10px] uppercase text-slate-400">
+                                {user.bankAccount.accountName}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-500">Chưa cập nhật</span>
+                          )}
+                        </td>
+                      )}
 
                       {/* Gói Hội Viên */}
                       <td className="px-3 py-2.5">
@@ -342,6 +355,40 @@ export function AdminUsersPage() {
                         )}
                       </td>
 
+                      {/* Hoạt Động */}
+                      <td className="px-3 py-2.5">
+                        {user.activityStats &&
+                        (user.activityStats.aiCount > 0 ||
+                          user.activityStats.publishedCount > 0 ||
+                          user.activityStats.unPublishedDraftsCount > 0 ||
+                          (SHOW_APPAREL_REVENUE && user.activityStats.ordersBoughtCount > 0)) ? (
+                          <div className="flex flex-wrap gap-1 max-w-[230px]">
+                            {user.activityStats.aiCount > 0 && (
+                              <span className="inline-flex items-center rounded border border-cyan-400/30 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
+                                {user.activityStats.aiCount} ảnh AI
+                              </span>
+                            )}
+                            {user.activityStats.publishedCount > 0 && (
+                              <span className="inline-flex items-center rounded border border-emerald-400/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                {user.activityStats.publishedCount} thiết kế công khai
+                              </span>
+                            )}
+                            {user.activityStats.unPublishedDraftsCount > 0 && (
+                              <span className="inline-flex items-center rounded border border-amber-400/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                                {user.activityStats.unPublishedDraftsCount} bản nháp
+                              </span>
+                            )}
+                            {SHOW_APPAREL_REVENUE && user.activityStats.ordersBoughtCount > 0 && (
+                              <span className="inline-flex items-center rounded border border-blue-400/30 bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300">
+                                Mua {user.activityStats.ordersBoughtCount} áo
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">Chưa có</span>
+                        )}
+                      </td>
+
                       {/* Vai Trò */}
                       <td className="px-3 py-2.5">
                         <span
@@ -376,15 +423,17 @@ export function AdminUsersPage() {
                       {/* Thao Tác */}
                       <td className="px-3 py-2.5">
                         <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenBankQr(user)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-[#162038] px-2 py-1 text-xs font-semibold text-cyan-400 hover:bg-blue-500 hover:text-white hover:border-blue-500 transition"
-                            title="Xem tài khoản ngân hàng & mã QR thanh toán hoa hồng"
-                          >
-                            <QrCode className="h-3 w-3" />
-                            QR
-                          </button>
+                          {SHOW_APPAREL_REVENUE && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenBankQr(user)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-[#162038] px-2 py-1 text-xs font-semibold text-cyan-400 hover:bg-blue-500 hover:text-white hover:border-blue-500 transition"
+                              title="Xem tài khoản ngân hàng & mã QR thanh toán hoa hồng"
+                            >
+                              <QrCode className="h-3 w-3" />
+                              QR
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleOpenEditTier(user)}
@@ -415,7 +464,7 @@ export function AdminUsersPage() {
               )}
               {!loading && !items.length && (
                 <tr>
-                  <td colSpan={10} className="p-10 text-center text-slate-400">Không tìm thấy tài khoản phù hợp.</td>
+                  <td colSpan={SHOW_APPAREL_REVENUE ? 11 : 10} className="p-10 text-center text-slate-400">Không tìm thấy tài khoản phù hợp.</td>
                 </tr>
               )}
             </tbody>
@@ -538,7 +587,7 @@ export function AdminUsersPage() {
       )}
 
       {/* MODAL XEM BANK & QUÉT QR THANH TOÁN HOA HỒNG */}
-      {qrUser && (
+      {SHOW_APPAREL_REVENUE && qrUser && (
         <div
           role="dialog"
           aria-modal="true"
